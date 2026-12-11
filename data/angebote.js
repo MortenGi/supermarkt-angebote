@@ -23,7 +23,8 @@ window.ANGEBOTE = {
    "Fr 11.12. & Sa 12.12.: Billa und Spar bis zu −25 % auf Kaffee & Tee (auch auf Aktionspreise) – Spar-Kaffee dann z. B. Wiener Krönung 4,49 €.",
    "Spar: bis 24.12. bis zu −25 % auf alle TK-Fische & Meeresfrüchte (zusätzlich zu Aktionspreisen).",
    "Lidl-Preise mit „Lidl Plus“ gelten nur mit App; Billa-Preise aus dem Online-Shop (Filiale meist gleich).",
-   "Hofer: Flugblatt-Texte per Texterkennung gelesen, Seiten 14–15 und ab 18 (v. a. Non-Food) nicht ausgewertet."
+   "Hofer: Flugblatt-Texte per Texterkennung gelesen, Seiten 14–15 und ab 18 (v. a. Non-Food) nicht ausgewertet.",
+   "Haushalt (Reiniger für Bad/Küche, Waschmittel, Spülmaschinentabs): diese Woche bei keinem der vier Märkte im Angebot (geprüft am 11.12.)."
   ]
  },
  "gruppen": {
