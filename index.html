@@ -382,7 +382,7 @@ const byFavScore = (a, b) => (!!b._fav - !!a._fav) || byScore(a, b);
 function favBox(where) {
   const n = offers.filter(o => o._fav).length;
   const hot = offers.filter(o => o._fav && o._schnapper).length;
-  const types = [...new Set([...TYPE_RULES.map(r => r[2]), ...offers.map(o => o._type.label)])]
+  const types = [...new Set(TYPE_RULES.map(r => r[2]))]
     .filter(t => !FAVS.includes(t)).sort((a, b) => a.localeCompare(b, "de"));
   return `<div class="card favbox">
     <b>⭐ Lieblingsprodukte</b> <span class="small muted">– erscheinen bei den Schnappern immer zuerst</span>
