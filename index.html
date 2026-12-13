@@ -17,6 +17,7 @@
     --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e2dc;
     --good: #12805c; --good-bg: #e3f4ec; --warn: #b5470b; --accent: #2b2b2e;
     --hofer: #1b3a8c; --lidl: #0a58b8; --spar: #0b8a43; --billa: #d9122a;
+    --aldi: #00a0dc; --kaufland: #e10915; --edeka: #f2c200; --rewe: #7d1128;
     --radius: 12px;
   }
   * { box-sizing: border-box; }
@@ -35,7 +36,8 @@
   .grid { display: grid; gap: 12px; }
   .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .g3 { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
-  @media (max-width: 820px) { .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  .gm { grid-template-columns: repeat(var(--nm, 4), minmax(0, 1fr)); }
+  @media (max-width: 820px) { .g4, .gm { grid-template-columns: repeat(2, minmax(0,1fr)); } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
   .stat .n { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .mk { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
@@ -58,7 +60,16 @@
   .legend { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
   .stale { background: #fde7e3; border-color: #f4b8ad; }
   #upd { margin-left: auto; background: #fff; color: var(--ink); border: 0; border-radius: 8px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; }
-  .toprow { display: flex; align-items: center; gap: 12px; }
+  .toprow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ort { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; background: rgba(255,255,255,.08); border-radius: 999px; padding: 3px 8px; }
+  .ort .o { background: none; border: 0; color: #9d9da4; font: inherit; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 3px; }
+  .ort .o svg { width: 21px; height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255,255,255,.3); opacity: .45; filter: grayscale(.6); transition: opacity .2s, filter .2s; }
+  .ort .o.on { color: #fff; }
+  .ort .o.on svg { opacity: 1; filter: none; }
+  .ort .sw { width: 42px; height: 24px; border-radius: 999px; background: #55555c; border: 0; position: relative; cursor: pointer; padding: 0; flex: none; }
+  .ort .sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .2s; }
+  .ort .sw[aria-checked="true"] i { left: 21px; }
+  #upd { margin-left: 0; }
   .offer { display: flex; flex-direction: column; gap: 6px; border-top: 4px solid var(--c, #999); }
   .offer .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .offer .name { font-weight: 620; line-height: 1.3; }
@@ -147,6 +158,7 @@
 <body>
 <header>
   <div class="toprow"><h1>Supermarkt-Angebote der Woche</h1>
+    <div class="ort" id="ort" title="Ort wechseln"></div>
     <button id="upd" title="Startet die Aktualisierung über Claude (Skill /wochen-angebote)">↻ Aktualisieren</button></div>
   <div class="sub" id="sub">Lade Daten …</div>
   <nav id="tabs">
@@ -167,15 +179,43 @@
 </main>
 
 <script src="data/angebote.js"></script>
+<script src="data/angebote-bielefeld.js"></script>
 <script>
 "use strict";
-// Reihenfolge bewusst fix: Hofer → Lidl → Spar → Billa
-const MARKETS = [
-  { id: "hofer", name: "Hofer", color: "var(--hofer)" },
-  { id: "lidl",  name: "Lidl",  color: "var(--lidl)"  },
-  { id: "spar",  name: "Spar",  color: "var(--spar)"  },
-  { id: "billa", name: "Billa", color: "var(--billa)" },
-];
+// Zwei Orte, jeweils mit fester Markt-Reihenfolge
+const FLAG = {
+  AT: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height="2" fill="#c8102e"/><rect y=".667" width="3" height=".667" fill="#fff"/></svg>',
+  DE: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height=".667" fill="#000"/><rect y=".667" width="3" height=".667" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
+};
+const ORTE = {
+  baden: { name: "Baden", land: "AT", locale: "de-AT", data: () => window.ANGEBOTE, file: "data/angebote.js", markets: [  // Hofer → Lidl → Spar → Billa
+    { id: "hofer", name: "Hofer", color: "var(--hofer)" },
+    { id: "lidl",  name: "Lidl",  color: "var(--lidl)"  },
+    { id: "spar",  name: "Spar",  color: "var(--spar)"  },
+    { id: "billa", name: "Billa", color: "var(--billa)" },
+  ] },
+  bielefeld: { name: "Bielefeld", land: "DE", locale: "de-DE", data: () => window.ANGEBOTE_BIELEFELD, file: "data/angebote-bielefeld.js", markets: [  // Aldi → Lidl → Kaufland → Edeka → Rewe
+    { id: "aldi",     name: "Aldi Nord", color: "var(--aldi)"     },
+    { id: "lidl",     name: "Lidl",      color: "var(--lidl)"     },
+    { id: "kaufland", name: "Kaufland",  color: "var(--kaufland)" },
+    { id: "edeka",    name: "Edeka",     color: "var(--edeka)"    },
+    { id: "rewe",     name: "Rewe",      color: "var(--rewe)"     },
+  ] },
+};
+const ORT_KEY = "ort";
+// Ort: gespeicherte Wahl > Gerätezeitzone (Deutschland → Bielefeld) > Baden.
+// Die Zeitzone stellt das iPhone automatisch nach Standort; so muss die IP nicht an einen fremden Dienst.
+function pickOrt() {
+  try { const s = localStorage.getItem(ORT_KEY); if (ORTE[s]) return s; } catch (e) {}
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz === "Europe/Berlin" || tz === "Europe/Busingen") return "bielefeld";
+  } catch (e) {}
+  return "baden";
+}
+const ORT_ID = pickOrt();
+const ORT = ORTE[ORT_ID];
+const MARKETS = ORT.markets;
 const MK = Object.fromEntries(MARKETS.map(m => [m.id, m]));
 const CATEGORIES = [
   "Obst & Gemüse", "Fleisch & Wurst", "Fisch & Meeresfrüchte", "Milchprodukte, Käse & Eier",
@@ -185,10 +225,10 @@ const CATEGORIES = [
 const SCHNAPPER_RABATT = 40;     // % Rabatt ab dem ein Angebot ein Schnapper ist
 const SCHNAPPER_VORTEIL = 25;    // % unter Gruppen-Median (Grundpreis)
 
-const D = window.ANGEBOTE;
+const D = ORT.data();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const eur = v => v == null ? "–" : v.toLocaleString("de-AT", { style: "currency", currency: "EUR" });
+const eur = v => v == null ? "–" : v.toLocaleString(ORT.locale, { style: "currency", currency: "EUR" });
 const dshort = iso => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${+d}.${+m}.`; };
 const median = a => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 const unitTxt = u => u === "WL" ? "Waschladung" : u;
@@ -204,9 +244,9 @@ const TYPE_RULES = [
   [/sushi/i, "🍣", "Sushi"],
   [/lachs|forelle|dorsch|scholle|fisch|hering|sardin|seafood|thunfisch/i, "🐟", "Fisch"],
   [/wurst|würstel|krainer|salami|leberkäse|mortadella|landjäger|salanettis|cabanossi|cevapcici/i, "🌭", "Wurst"],
-  [/hendl|huhn|hühner|poularde|pute|geflügel|nuggets/i, "🍗", "Geflügel"],
+  [/hendl|huhn|hühner|hähnchen|poularde|pute|geflügel|nuggets|\bente\b|entenbrust|gans\b/i, "🍗", "Geflügel"],
   [/(?<!dattel-)speck|schinken|prosciutt|coppa|aufschnitt|selchroller|teilsames/i, "🥓", "Speck & Schinken"],
-  [/faschiert|steak|schnitzel|beiried|rostbraten|karree|schopf|filet|medaillon|braten|rind|kalb|lamm|schwein/i, "🥩", "Fleisch"],
+  [/faschiert|hackfleisch|hack\b|steak|schnitzel|beiried|rostbraten|karree|schopf|filet|medaillon|braten|rind|kalb|lamm|schwein/i, "🥩", "Fleisch"],
   [/pizza(?!käse)/i, "🍕", "Pizza"],
   [/cornetto|eiscreme|\beis\b/i, "🍦", "Eis"],
   [/kaki|granatapfel/i, "🍑", "Exotische Früchte"],
@@ -218,11 +258,11 @@ const TYPE_RULES = [
   [/butter(?!nuss|gemüse)/i, "🧈", "Butter"],
   [/\beier\b/i, "🥚", "Eier"],
   [/milch|formil/i, "🥛", "Milch"],
-  [/joghurt|mit der ecke|activia|\bmonte\b|pudding|dessert|topfen|rahm|crème|creme fra|cremefine|choco fresh/i, "🥄", "Joghurt & Dessert"],
+  [/joghurt|almighurt|mit der ecke|activia|\bmonte\b|pudding|dessert|topfen|quark|skyr|sahne|rahm|crème|creme fra|cremefine|choco fresh/i, "🥄", "Joghurt & Dessert"],
   [/green tea|eistee|limonade|\bcola|coca|tonic|lemon|ginger|happy day|saft|nektar|sirup|energy|vöslauer|balance|alkoholfrei|naturgold/i, "🥤", "Erfrischungsgetränk"],
   [/kaffee|espresso|crema|monarch|krönung|nescaf|melange|lavazza|jacobs|caff|café|kakao|dolce gusto|kapseln/i, "☕", "Kaffee"],
   [/\btee\b|teekanne|dungl/i, "🍵", "Tee"],
-  [/bier|märzen|goldbräu|lager|desperados|moretti|heineken/i, "🍺", "Bier"],
+  [/bier|märzen|goldbräu|lager|desperados|moretti|heineken|pils|pülleken|krombacher|veltins|jever|budvar|salitos|warsteiner/i, "🍺", "Bier"],
   [/sekt|prosecco|secco|spumante|asti|carta dry|frizzante|trocken baby/i, "🥂", "Sekt & Prosecco"],
   [/wein|veltliner|zweigelt|muskateller|cuvée|cuvee|shiraz|amarone|chardonnay|beerenauslese|rosso|spritzer|weine/i, "🍷", "Wein"],
   [/likör|rum\b|vodka|baileys|amaretto|jägermeister|campari|aperol|gurktaler|lillet|irish cream|aperitivo|bitter$/i, "🥃", "Spirituosen"],
@@ -239,7 +279,7 @@ const TYPE_RULES = [
   [/gurke/i, "🥒", "Gurken"],
   [/champignon|pilz|schwammerl/i, "🍄", "Pilze"],
   [/salat|radieschen|chinakohl/i, "🥬", "Salat"],
-  [/karfiol|broccoli|spinat|erbsen|fisolen|gemüse|rotkraut|kohl|letscho/i, "🥦", "Gemüse"],
+  [/karfiol|broccoli|brokkoli|möhre|karotte|zucchini|sellerie|spinat|erbsen|fisolen|gemüse|rotkraut|kohl|letscho/i, "🥦", "Gemüse"],
   [/kartoffel|erdäpfel|rösti|kroketten|frites|fries|püree/i, "🍟", "Kartoffelprodukte"],
   [/knödel|suppe|eintopf|gulasch|linsen|bohnen|chili|beuschel|lasagne|noodle|mohnnudeln|asciutta/i, "🍲", "Eintopf & Fertiggericht"],
   [/nudel|dralli|tagliatelle|girasoli|pasta/i, "🍝", "Nudeln"],
@@ -275,9 +315,28 @@ const labelHtml = (o, small = false) => (o._labels || []).filter(l => LABELS[l])
 const labelsHtml = (o, small = false) => o._labels.length ? `<span class="labels">${labelHtml(o, small)}</span>` : "";
 const mkLabel = id => `<span class="mk"><span class="dot" style="background:${MK[id].color}"></span>${MK[id].name}</span>`;
 
+// Ort-Schalter (Baden ⇄ Bielefeld): Wahl merken und neu laden
+function renderOrt() {
+  const ids = Object.keys(ORTE), right = ids[1];
+  const btn = id => `<button class="o${id === ORT_ID ? " on" : ""}" data-ort="${id}" aria-pressed="${id === ORT_ID}">` +
+    (id === right ? `<span>${ORTE[id].name}</span>${FLAG[ORTE[id].land]}` : `${FLAG[ORTE[id].land]}<span>${ORTE[id].name}</span>`) + `</button>`;
+  const el = $("#ort");
+  if (!el) return;
+  el.innerHTML = btn(ids[0]) + `<button class="sw" role="switch" aria-label="Ort wechseln" aria-checked="${ORT_ID === right}"><i></i></button>` + btn(right);
+  const go = id => {
+    if (id === ORT_ID) return;
+    try { localStorage.setItem(ORT_KEY, id); } catch (e) {}
+    el.querySelector(".sw").setAttribute("aria-checked", String(id === right));
+    setTimeout(() => location.reload(), 180);
+  };
+  el.querySelectorAll("[data-ort]").forEach(b => b.onclick = () => go(b.dataset.ort));
+  el.querySelector(".sw").onclick = () => go(ORT_ID === right ? ids[0] : right);
+}
+renderOrt();
+
 if (!D || !Array.isArray(D.angebote)) {
-  $("#sub").textContent = "Keine Daten gefunden – bitte den Skill /wochen-angebote ausführen (erzeugt data/angebote.js).";
-  throw new Error("data/angebote.js fehlt");
+  $("#sub").textContent = `Keine Daten für ${ORT.name} gefunden – bitte den Skill /wochen-angebote ausführen (erzeugt ${ORT.file}).`;
+  throw new Error(`${ORT.file} fehlt`);
 }
 
 // ---------- Aufbereitung ----------
@@ -367,9 +426,13 @@ function loadFavs() {
 let FAVS = loadFavs();
 function saveFavs() { try { localStorage.setItem(FAV_KEY, JSON.stringify({ favs: FAVS, seen: DEFAULT_FAVS })); } catch (e) {} }
 const stem = w => w.length > 4 ? w.replace(/(es|en|e)$/, "") : w;
+// Österreichisch ↔ Deutsch, damit „Faschiertes Rind“ auch Rinderhackfleisch findet
+const SYN = [[/hack/, "faschiertes"], [/faschiert/, "hackfleisch"], [/hähnchen/, "hendl"], [/hendl/, "hähnchen"], [/sahne/, "obers"], [/obers/, "sahne"],
+  [/quark/, "topfen"], [/topfen/, "quark"], [/tomate/, "paradeiser"], [/paradeiser/, "tomaten"], [/kartoffel/, "erdäpfel"], [/erdäpfel/, "kartoffeln"]];
+const synText = t => t + SYN.filter(([re]) => re.test(t)).map(([, w]) => " " + w).join("");
 const favMatcher = f => {
   const words = f.toLowerCase().split(/\s+/).filter(Boolean).map(stem);
-  return o => { const t = `${o.name} ${o.marke || ""} ${o._type.rule ? o._type.label : ""} ${o.gruppe || ""}`.toLowerCase(); return words.length > 0 && words.every(w => t.includes(w)); };
+  return o => { const t = synText(`${o.name} ${o.marke || ""} ${o._type.rule ? o._type.label : ""} ${o.gruppe || ""}`.toLowerCase()); return words.length > 0 && words.every(w => t.includes(w)); };
 };
 function applyFavs() {
   const ms = FAVS.map(f => [f, favMatcher(f)]);
@@ -457,7 +520,7 @@ function renderUebersicht() {
     ${D.meta?.bis && D.meta.bis < todayIso ? `<div class="note stale" style="margin-bottom:10px"><b>Die Daten sind veraltet</b> (gültig bis ${dshort(D.meta.bis)}). Oben rechts auf „↻ Aktualisieren“ klicken.</div>` : ""}
     ${D.meta?.hinweise?.length ? `<div class="note">${D.meta.hinweise.map(esc).join("<br>")}</div>` : ""}
     <h2>Angebote je Markt</h2>
-    <div class="grid g4">${counts.map(c => `<div class="card stat" style="border-top:4px solid ${c.m.color}">
+    <div class="grid gm" style="--nm:${MARKETS.length}">${counts.map(c => `<div class="card stat" style="border-top:4px solid ${c.m.color}">
       ${mkLabel(c.m.id)}<div class="n">${c.n}</div>
       <div class="small muted">Angebote · ${c.hot} Schnapper${c.avg != null ? ` · Ø −${c.avg} %` : ""}</div>
       <div class="small muted">${esc(D.meta?.gueltigkeit?.[c.m.id] || "")}</div></div>`).join("")}</div>
@@ -513,7 +576,7 @@ function renderVergleich() {
     <p class="muted small">Verglichen wird der Grundpreis (€/kg, €/l, €/Stk) des günstigsten Angebots je Markt. Grün = günstigster Markt.
     Spalte „Spanne“ = Ersparnis gegenüber dem teuersten Angebot.</p>
     <p class="small muted legend"><span>Labels:</span><span class="lbl bio">🌿 Bio</span><span class="lbl mais">🌽 Mais</span><span>– bei Bio ist ein höherer Grundpreis oft der Qualität geschuldet.</span></p>
-    <div class="grid g4" style="margin-bottom:14px">${MARKETS.map(m => `<div class="card">${mkLabel(m.id)}
+    <div class="grid gm" style="--nm:${MARKETS.length};margin-bottom:14px">${MARKETS.map(m => `<div class="card">${mkLabel(m.id)}
       <div class="small muted">${wins[m.id]}× günstigster von ${gs.length}</div></div>`).join("")}</div>
     ${gs.length ? `<div class="cmp-wrap" style="overflow-x:auto"><table class="cmp"><thead><tr><th>Produkt</th>${MARKETS.map(m => `<th>${mkLabel(m.id)}</th>`).join("")}<th class="num">Spanne</th></tr></thead>
     <tbody>${rows}</tbody></table></div>` : `<p class="muted">Diese Woche keine vergleichbaren Produkte.</p>`}`;
@@ -605,6 +668,7 @@ function renderAlleList() {
 
 // ---------- Kopf, Tabs ----------
 const m = D.meta || {};
+document.title = `Supermarkt-Angebote ${ORT.name} · ${MARKETS.map(x => x.name).join(" · ")}`;
 $("#sub").textContent = `KW ${m.kw ?? "?"}/${m.jahr ?? ""} · ${dshort(m.von)}–${dshort(m.bis)}${m.jahr ? m.jahr : ""} · Region ${m.region || "Österreich"} · ${offers.length} Angebote${(n => n ? ` (davon ${n} Haushalt)` : "")(offers.filter(o => o.kategorie === "Haushalt & Reinigung").length)}`;
 $("#footer").innerHTML = `Stand: ${esc(m.erstellt || "")}. Quellen: ${MARKETS.map(mk => m.quellen?.[mk.id] ? `<a href="${esc(m.quellen[mk.id])}" target="_blank" rel="noopener">${mk.name}</a>` : mk.name).join(" · ")}.
   Alle Angaben ohne Gewähr – Preise aus Flugblättern/Websites übernommen, Bedingungen (z. B. Mengenrabatt, App-Preise) beachten.`;
