@@ -11,13 +11,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<title>Supermarkt-Angebote · Hofer · Lidl · Spar · Billa</title>
+<title>Supermarkt-Angebote</title>
 <style>
   :root {
     --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e2dc;
     --good: #12805c; --good-bg: #e3f4ec; --warn: #b5470b; --accent: #2b2b2e;
     --hofer: #1b3a8c; --lidl: #0a58b8; --spar: #0b8a43; --billa: #d9122a;
     --aldi: #00a0dc; --kaufland: #e10915; --edeka: #f2c200; --rewe: #7d1128;
+    --fressnapf: #8cc63f; --futterhaus: #e07b00;
     --radius: 12px;
   }
   * { box-sizing: border-box; }
@@ -196,6 +197,8 @@ const ORTE = {
     { id: "lidl",  name: "Lidl",  color: "var(--lidl)"  },
     { id: "spar",  name: "Spar",  color: "var(--spar)"  },
     { id: "billa", name: "Billa", color: "var(--billa)" },
+    { id: "fressnapf",  name: "Fressnapf",  color: "var(--fressnapf)",  pet: true },
+    { id: "futterhaus", name: "Futterhaus", color: "var(--futterhaus)", pet: true },
   ] },
   bielefeld: { name: "Bielefeld", land: "DE", locale: "de-DE", data: () => window.ANGEBOTE_BIELEFELD, file: "data/angebote-bielefeld.js",
     favKey: "lieblingsprodukte-bielefeld",
@@ -210,6 +213,8 @@ const ORTE = {
     { id: "kaufland", name: "Kaufland",  color: "var(--kaufland)" },
     { id: "edeka",    name: "Edeka",     color: "var(--edeka)"    },
     { id: "rewe",     name: "Rewe",      color: "var(--rewe)"     },
+    { id: "fressnapf",  name: "Fressnapf",  color: "var(--fressnapf)",  pet: true },
+    { id: "futterhaus", name: "Futterhaus", color: "var(--futterhaus)", pet: true },
   ] },
 };
 const ORT_KEY = "ort";
@@ -225,13 +230,16 @@ function pickOrt() {
 }
 const ORT_ID = pickOrt();
 const ORT = ORTE[ORT_ID];
-const MARKETS = ORT.markets;
+// Tierfachmärkte nur zeigen, wenn es diese Woche Daten von ihnen gibt
+const MARKETS = ORT.markets.filter(m => !m.pet || (ORT.data()?.angebote || []).some(o => o.markt === m.id));
 const MK = Object.fromEntries(MARKETS.map(m => [m.id, m]));
 const CATEGORIES = [
   "Obst & Gemüse", "Fleisch & Wurst", "Fisch & Meeresfrüchte", "Milchprodukte, Käse & Eier",
   "Brot & Gebäck", "Vorrat & Konserven", "Süßes & Snacks", "Kaffee & Tee", "Getränke",
   "Bier, Wein & Spirituosen", "Tiefkühl", "Fertiggerichte", "Haushalt & Reinigung",
+  "Katze: Futter & Streu", "Hund: Futter & Snacks",
 ];
+const PET_ICON = { "Katze: Futter & Streu": "🐈", "Hund: Futter & Snacks": "🐕" };
 const SCHNAPPER_RABATT = 40;     // % Rabatt ab dem ein Angebot ein Schnapper ist
 const SCHNAPPER_VORTEIL = 25;    // % unter Gruppen-Median (Grundpreis)
 
@@ -309,10 +317,13 @@ const CAT_ICON = {
   "Obst & Gemüse": "🥕", "Fleisch & Wurst": "🥩", "Fisch & Meeresfrüchte": "🐟", "Milchprodukte, Käse & Eier": "🥛",
   "Brot & Gebäck": "🍞", "Vorrat & Konserven": "🥫", "Süßes & Snacks": "🍬", "Kaffee & Tee": "☕", "Getränke": "🥤",
   "Bier, Wein & Spirituosen": "🍷", "Tiefkühl": "🧊", "Fertiggerichte": "🍲", "Haushalt & Reinigung": "🧽",
+  ...PET_ICON,
 };
 // Bezeichnungen, die es nur in Österreich gibt, in Deutschland übersetzen
 const LABEL_DE = { DE: { "Mehlspeise": "Kuchen & Torten" } };
 function typeOf(o) {
+  // Tierfutter: Katze/Hund getrennt, Produktart = Vergleichsgruppe (Nassfutter, Trockenfutter, Snacks, Streu)
+  if (PET_ICON[o.kategorie]) return { icon: PET_ICON[o.kategorie], label: D?.gruppen?.[o.gruppe] || o.kategorie, rule: true };
   const t = `${o.name} ${o.marke || ""}`;
   for (const [re, icon, label] of TYPE_RULES) if (re.test(t)) return { icon, label: LABEL_DE[ORT.land]?.[label] || label, rule: true };
   return { icon: CAT_ICON[o.kategorie] || "🛒", label: o.kategorie, rule: false };
