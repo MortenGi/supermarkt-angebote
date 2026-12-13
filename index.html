@@ -188,13 +188,23 @@ const FLAG = {
   DE: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height=".667" fill="#000"/><rect y=".667" width="3" height=".667" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
 };
 const ORTE = {
-  baden: { name: "Baden", land: "AT", locale: "de-AT", data: () => window.ANGEBOTE, file: "data/angebote.js", markets: [  // Hofer → Lidl → Spar → Billa
+  baden: { name: "Baden", land: "AT", locale: "de-AT", data: () => window.ANGEBOTE, file: "data/angebote.js",
+    favKey: "lieblingsprodukte",
+    favs: ["Kaffee", "Faschiertes Rind", "Garnelen", "Lachs", "Bier", "Waschmittel", "Spülmaschinentabs"],
+    markets: [  // Hofer → Lidl → Spar → Billa
     { id: "hofer", name: "Hofer", color: "var(--hofer)" },
     { id: "lidl",  name: "Lidl",  color: "var(--lidl)"  },
     { id: "spar",  name: "Spar",  color: "var(--spar)"  },
     { id: "billa", name: "Billa", color: "var(--billa)" },
   ] },
-  bielefeld: { name: "Bielefeld", land: "DE", locale: "de-DE", data: () => window.ANGEBOTE_BIELEFELD, file: "data/angebote-bielefeld.js", markets: [  // Aldi → Lidl → Kaufland → Edeka → Rewe
+  bielefeld: { name: "Bielefeld", land: "DE", locale: "de-DE", data: () => window.ANGEBOTE_BIELEFELD, file: "data/angebote-bielefeld.js",
+    favKey: "lieblingsprodukte-bielefeld",
+    favs: ["Pesto", "Nudeln", "Gouda", "Pizza", "Laugenstangen", "Apfelmark", "Bio", "Vegan", "Alpro", "gehackte Tomaten",
+      "passierte Tomaten", "Tomatenmark", "Apfelsaft", "Orangensaft", "Hanuta", "Knoppers", "Ben&Jerries", "Reis", "Mehl",
+      "Mineralwasser", "Krombacher", "Mjam Mjam", "Real Nature", "Klumpstreu", "Rügenwalder", "Kokosmilch", "Spülmaschinentabs",
+      "Sebamed", "Cerave", "De Cecco", "Lavacake", "Vegetarian Butcher", "Beyond Meat", "Garnelen", "Taschentücher",
+      "Odol-med 3", "Ritex"],
+    markets: [  // Aldi → Lidl → Kaufland → Edeka → Rewe
     { id: "aldi",     name: "Aldi Nord", color: "var(--aldi)"     },
     { id: "lidl",     name: "Lidl",      color: "var(--lidl)"     },
     { id: "kaufland", name: "Kaufland",  color: "var(--kaufland)" },
@@ -300,9 +310,11 @@ const CAT_ICON = {
   "Brot & Gebäck": "🍞", "Vorrat & Konserven": "🥫", "Süßes & Snacks": "🍬", "Kaffee & Tee": "☕", "Getränke": "🥤",
   "Bier, Wein & Spirituosen": "🍷", "Tiefkühl": "🧊", "Fertiggerichte": "🍲", "Haushalt & Reinigung": "🧽",
 };
+// Bezeichnungen, die es nur in Österreich gibt, in Deutschland übersetzen
+const LABEL_DE = { DE: { "Mehlspeise": "Kuchen & Torten" } };
 function typeOf(o) {
   const t = `${o.name} ${o.marke || ""}`;
-  for (const [re, icon, label] of TYPE_RULES) if (re.test(t)) return { icon, label, rule: true };
+  for (const [re, icon, label] of TYPE_RULES) if (re.test(t)) return { icon, label: LABEL_DE[ORT.land]?.[label] || label, rule: true };
   return { icon: CAT_ICON[o.kategorie] || "🛒", label: o.kategorie, rule: false };
 }
 const ticon = (o, small = false) => `<span class="ticon${small ? " sm" : ""}" title="${esc(o._type.label)}">${o._type.icon}</span>`;
@@ -410,8 +422,9 @@ for (const c of CATEGORIES) {
 // ---------- Lieblingsprodukte ----------
 // Jeder Eintrag ist ein Suchbegriff. Alle Wörter müssen in Name, Marke, Produktart oder Gruppe vorkommen
 // (Groß/klein egal, Endungen -es/-en/-e werden ignoriert: „Faschiertes Rind“ findet „Bio-Rinderfaschiertes“).
-const DEFAULT_FAVS = ["Kaffee", "Faschiertes Rind", "Garnelen", "Lachs", "Bier", "Waschmittel", "Spülmaschinentabs"];
-const FAV_KEY = "lieblingsprodukte";
+// Je Ort eigene Liste und eigene Standardwerte (siehe ORTE)
+const DEFAULT_FAVS = ORT.favs;
+const FAV_KEY = ORT.favKey;
 function loadFavs() {
   try {
     const v = JSON.parse(localStorage.getItem(FAV_KEY));
@@ -430,9 +443,18 @@ const stem = w => w.length > 4 ? w.replace(/(es|en|e)$/, "") : w;
 const SYN = [[/hack/, "faschiertes"], [/faschiert/, "hackfleisch"], [/hähnchen/, "hendl"], [/hendl/, "hähnchen"], [/sahne/, "obers"], [/obers/, "sahne"],
   [/quark/, "topfen"], [/topfen/, "quark"], [/tomate/, "paradeiser"], [/paradeiser/, "tomaten"], [/kartoffel/, "erdäpfel"], [/erdäpfel/, "kartoffeln"]];
 const synText = t => t + SYN.filter(([re]) => re.test(t)).map(([, w]) => " " + w).join("");
+// zusätzlich ohne Leer-/Sonderzeichen vergleichen: „Ben&Jerries“ ↔ „Ben & Jerry's“, „Lavacake“ ↔ „Lava Cake“
+const compact = s => s.replace(/ies\b/g, "y").replace(/[^a-z0-9äöüß]/g, "");
+// Kurze Begriffe (Reis, Mehl, Bio) nur am Wortanfang oder -ende, nicht mitten im Wort („Preiselbeeren“)
+const shortHit = (t, w) => t.split(/[^a-z0-9äöüß]+/).some(x => x.startsWith(w) || x.endsWith(w));
 const favMatcher = f => {
-  const words = f.toLowerCase().split(/\s+/).filter(Boolean).map(stem);
-  return o => { const t = synText(`${o.name} ${o.marke || ""} ${o._type.rule ? o._type.label : ""} ${o.gruppe || ""}`.toLowerCase()); return words.length > 0 && words.every(w => t.includes(w)); };
+  const raw = f.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = raw.map(w => [stem(w), compact(w)]);
+  return o => {
+    const t = synText(`${o.name} ${o.marke || ""} ${o._type.rule ? o._type.label : ""} ${o.gruppe || ""}`.toLowerCase());
+    const c = compact(t);
+    return words.length > 0 && words.every(([w, cw]) => (w.length <= 4 ? shortHit(t, w) : t.includes(w)) || (cw.length > 4 && c.includes(cw)));
+  };
 };
 function applyFavs() {
   const ms = FAVS.map(f => [f, favMatcher(f)]);
