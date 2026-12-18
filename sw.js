@@ -1,6 +1,6 @@
 // Offline-Speicher der Handy-Seite: immer zuerst das Netz (neue Wochendaten), ohne Netz die letzte Kopie.
 // Ersetzt den Service Worker der alten Seite (gleicher Pfad sw.js) und räumt dessen Speicher auf.
-const CACHE = "angebote-02e8db3a57ac"; // Deploy-Skript ersetzt v1 durch einen Zeitstempel
+const CACHE = "angebote-20261218084025"; // Deploy-Skript ersetzt v1 durch einen Zeitstempel
 const FILES = ["./", "index.html", "data/at-noe.json", "data/de-bielefeld.json", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => {
